@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ckanext-drupal-idp"
-version = "0.5.1"
+version = "0.5.2"
 description = "Login to CKAN using Drupal session cookie"
 keywords = [ "CKAN",]
-dependencies = [ "typing-extensions >= 4.1.0", "blinker", "ckanext-toolbelt",]
+dependencies = [ "ckanext-toolbelt", "mysqlclient"]
 authors = [
     {name = "DataShades", email = "datashades@linkdigital.com.au"},
     {name = "Sergey Motornyuk", email = "sergey.motornyuk@linkdigital.com.au"},
@@ -27,7 +27,6 @@ text = "AGPL"
 Homepage = "https://github.com/DataShades/ckanext-drupal-idp"
 
 [project.optional-dependencies]
-mysql = [ "mysqlclient",]
 
 [project.entry-points."ckan.plugins"]
 drupal_idp = "ckanext.drupal_idp.plugin:DrupalIdpPlugin"
@@ -44,8 +43,9 @@ find = {}
 # preview = true
 
 [tool.ruff]
-target-version = "py38"
-select = [
+target-version = "py310"
+line-length = 120
+lint.select = [
        # "B",  # likely bugs and design problems
        # "BLE",  # do not catch blind exception
        # "C40",  # better list/set/dict comprehensions
@@ -70,13 +70,12 @@ select = [
        # "TRY",  # better exceptions
        # "UP",  # upgrade syntax for newer versions of the language
 ]
-ignore = [
+lint.ignore = [
        "E712", # comparison to bool: violated by SQLAlchemy filters
-       "PT004", # fixture does not return anything, add leading underscore: violated by clean_db
        "PLC1901", # simplify comparison to empty string: violated by SQLAlchemy filters
 ]
 
-[tool.ruff.per-file-ignores]
+[tool.ruff.lint.per-file-ignores]
 "ckanext/drupal-idp/tests*" = ["S", "PL"]
 
 [tool.isort]

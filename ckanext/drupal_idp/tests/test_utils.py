@@ -57,25 +57,16 @@ class TestSynchronizationEnabled:
 class TestSessionCookieName:
     @pytest.mark.usefixtures("with_request_context")
     def test_http(self):
-        assert (
-            utils.session_cookie_name()
-            == "SESS49960de5880e8c687434170f6476605b"
-        )
+        assert utils.session_cookie_name() == "SESS49960de5880e8c687434170f6476605b"
 
     @pytest.mark.usefixtures("with_request_context")
     def test_https(self, ckan_config, monkeypatch):
         monkeypatch.setitem(ckan_config, "ckan.site_url", "https://test.net")
-        assert (
-            utils.session_cookie_name()
-            == "SSESS49960de5880e8c687434170f6476605b"
-        )
+        assert utils.session_cookie_name() == "SSESS49960de5880e8c687434170f6476605b"
 
     @pytest.mark.ckan_config(config.CONFIG_STATIC_HOST, "my.site.com")
     def test_static_host(self):
-        assert (
-            utils.session_cookie_name()
-            == "SESSe181b034216cdf301d365b2fc8aa54db"
-        )
+        assert utils.session_cookie_name() == "SESSe181b034216cdf301d365b2fc8aa54db"
 
 
 def test_decode_sid():
@@ -92,7 +83,7 @@ class TestFixtures:
         assert utils.get_user_details("uid") is not None
 
 
-@pytest.mark.usefixtures("clean_db")
+@pytest.mark.usefixtures("with_plugins", "clean_db")
 class TestGetOrCreation:
     def test_user_created(self, details_data):
         assert model.User.get(details_data["name"]) is None
@@ -101,10 +92,6 @@ class TestGetOrCreation:
         user = model.User.get(details_data["name"])
         assert user.name == details_data["name"]
         assert user.plugin_extras["drupal_idp"] == details_data
-
-
-@pytest.mark.usefixtures("with_plugins", "clean_db")
-class TestGetOrCreation:
 
     def test_default_native_id(self, details_data):
         details = utils.Details(**details_data)
@@ -139,24 +126,14 @@ class TestGetOrCreation:
         user = model.User.get(userdict["id"])
         assert user.email == details_data["email"]
 
-        assert (
-            model.Session.query(model.User).filter_by(name="hello").count()
-            == 0
-        )
-        assert (
-            model.Session.query(model.User)
-            .filter_by(name=details_data["name"])
-            .count()
-            == 1
-        )
+        assert model.Session.query(model.User).filter_by(name="hello").count() == 0
+        assert model.Session.query(model.User).filter_by(name=details_data["name"]).count() == 1
 
     def test_plugin_extras_not_erased(self, details_data):
         details = utils.Details(**details_data)
         userdict = utils.get_or_create_from_details(details)
         user = model.User.get(userdict["id"])
-        user.plugin_extras = {
-            "test": {"key": "value"}
-        }
+        user.plugin_extras = {"test": {"key": "value"}}
         utils.synchronize(userdict, details, force=True)
         user = model.User.get(userdict["id"])
         assert "drupal_idp" in user.plugin_extras

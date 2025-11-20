@@ -13,12 +13,8 @@ def get_helpers():
 
 def drupal_id(id_or_name: str) -> Optional[DrupalId]:
     user = (
-        model.Session.query(
-            model.User.plugin_extras["drupal_idp"]["id"].label("drupal_id")
-        )
-        .filter(
-            (model.User.id == id_or_name) | (model.User.name == id_or_name)
-        )
+        model.Session.query(model.User.plugin_extras["drupal_idp"]["id"].label("drupal_id"))
+        .filter((model.User.id == id_or_name) | (model.User.name == id_or_name))
         .one_or_none()
     )
     if user:

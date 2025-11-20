@@ -72,13 +72,9 @@ class DrupalIdpPlugin(plugins.SingletonPlugin):
 
         # If UID exists, create or update user's details on CKAN side
         try:
-            user = tk.get_action("drupal_idp_user_initialize")(
-                {"ignore_auth": True}, {"id": uid}
-            )
+            user = tk.get_action("drupal_idp_user_initialize")({"ignore_auth": True}, {"id": uid})
             if utils.is_synchronization_enabled():
-                user = tk.get_action("drupal_idp_user_synchronize")(
-                    {"ignore_auth": True}, {"id": uid}
-                )
+                user = tk.get_action("drupal_idp_user_synchronize")({"ignore_auth": True}, {"id": uid})
 
         except tk.ObjectNotFound:
             # that can happen when drupal's database in a mess and session

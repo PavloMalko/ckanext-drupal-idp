@@ -150,11 +150,7 @@ def get_user_details(uid: DrupalId) -> Optional[Details]:
 
 
 def _get_by_email(email: str) -> Optional[UserDict]:
-    user = (
-        model.Session.query(model.User.id)
-        .filter(model.User.email == email)
-        .one_or_none()
-    )
+    user = model.Session.query(model.User.id).filter(model.User.email == email).one_or_none()
     if user is None:
         return
     return tk.get_action("user_show")({"ignore_auth": True}, {"id": user.id})
@@ -231,9 +227,7 @@ def get_or_create_from_details(details: Details) -> UserDict:
 
     user: dict[str, Any] | None
     try:
-        user = tk.get_action("drupal_idp_user_show")(
-            {"ignore_auth": True}, {"id": details.id}
-        )
+        user = tk.get_action("drupal_idp_user_show")({"ignore_auth": True}, {"id": details.id})
     except tk.ObjectNotFound:
         user = _get_by_email(details.email)
         if user:
@@ -263,8 +257,7 @@ def synchronize(user: UserDict, details: Details, force: bool = False) -> UserDi
     if (
         force
         or userobj.email != details.email
-        or details.make_userdict()["plugin_extras"]["drupal_idp"]
-        != current_extras.get("drupal_idp")
+        or details.make_userdict()["plugin_extras"]["drupal_idp"] != current_extras.get("drupal_idp")
     ):
         log.info(f"Synchronizing user {details.name}")
         user = _attach_details(user["id"], details)

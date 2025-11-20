@@ -19,9 +19,7 @@ log = logging.getLogger(__name__)
 def db_url() -> str:
     url = config.db_url()
     if not url:
-        raise CkanConfigurationException(
-            f"drupal_idp plugin requires {config.CONFIG_DB_URL} config option."
-        )
+        raise CkanConfigurationException(f"drupal_idp plugin requires {config.CONFIG_DB_URL} config option.")
     return url
 
 
@@ -30,28 +28,21 @@ class BaseDrupal(metaclass=abc.ABCMeta):
         self.engine = sa.create_engine(url)
 
     @abc.abstractmethod
-    def get_uid_by_sid(self, sid: str) -> Optional[utils.DrupalId]:
-        ...
+    def get_uid_by_sid(self, sid: str) -> Optional[utils.DrupalId]: ...
 
     @abc.abstractmethod
-    def get_user_by_uid(self, uid: utils.DrupalId) -> Row | None:
-        ...
+    def get_user_by_uid(self, uid: utils.DrupalId) -> Row | None: ...
 
     @abc.abstractmethod
-    def get_user_roles(self, uid: utils.DrupalId) -> List[str]:
-        ...
+    def get_user_roles(self, uid: utils.DrupalId) -> List[str]: ...
 
     @abc.abstractmethod
-    def get_avatar(self, uid: utils.DrupalId) -> Optional[str]:
-        ...
+    def get_avatar(self, uid: utils.DrupalId) -> Optional[str]: ...
 
     @abc.abstractmethod
-    def get_field(self, uid: utils.DrupalId, field: str) -> list[Any]:
-        ...
+    def get_field(self, uid: utils.DrupalId, field: str) -> list[Any]: ...
 
-    def get_fields(
-        self, uid: utils.DrupalId, fields: Iterable[str]
-    ) -> dict[str, list[Any]]:
+    def get_fields(self, uid: utils.DrupalId, fields: Iterable[str]) -> dict[str, list[Any]]:
         return {field: self.get_field(uid, field) for field in fields}
 
 

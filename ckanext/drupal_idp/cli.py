@@ -23,9 +23,7 @@ def user():
 @user.command()
 def list():
     """List all users with DrupalID"""
-    users = model.Session.query(model.User).filter(
-        model.User.plugin_extras.has_key("drupal_idp")
-    )
+    users = model.Session.query(model.User).filter(model.User.plugin_extras.has_key("drupal_idp"))
     for user in users:
         click.echo(f"{user.name}:")
         extras = user.plugin_extras["drupal_idp"]

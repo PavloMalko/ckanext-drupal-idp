@@ -14,15 +14,13 @@ def details_data():
         "id": 123,
         "roles": [],
         "fields": {},
-        "avatar": None
+        "avatar": None,
     }
 
 
 @pytest.fixture
 def with_no_drupal_session(monkeypatch):
-    monkeypatch.setattr(
-        utils, "get_user_details", mock.Mock(return_value=None)
-    )
+    monkeypatch.setattr(utils, "get_user_details", mock.Mock(return_value=None))
 
 
 @pytest.fixture

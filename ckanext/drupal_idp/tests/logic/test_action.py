@@ -10,15 +10,15 @@ import ckanext.drupal_idp.utils as utils
 class TestUserShow:
     def test_id_is_mandatory(self):
         with pytest.raises(tk.ValidationError):
-            call_action('drupal_idp_user_show')
+            call_action("drupal_idp_user_show")
 
     def test_no_user_raises_an_error(self):
         with pytest.raises(tk.ObjectNotFound):
-            call_action('drupal_idp_user_show', id=10)
+            call_action("drupal_idp_user_show", id=10)
 
-    def test_no_user_raises_an_error(self, details_data):
+    def test_returns_user_when_exists(self, details_data):
         details = utils.Details(**details_data)
         userdict = utils.get_or_create_from_details(details)
 
-        user = call_action('drupal_idp_user_show', id=details.id)
+        user = call_action("drupal_idp_user_show", id=details.id)
         assert user["id"] == userdict["id"]
