@@ -1,16 +1,15 @@
 from __future__ import annotations
 
+import json
 import logging
-from typing import Any
 
-from ckan import model
 import ckan.plugins as plugins
 import ckan.plugins.toolkit as tk
+from ckan import model
 from ckan.views import _get_user_for_apitoken
 
-from ckanext.drupal_idp.logic import action
-from ckanext.drupal_idp.logic import auth
-from ckanext.drupal_idp import helpers, utils, drupal, cli, views, config
+from ckanext.drupal_idp import cli, config, helpers, signals, utils, views
+from ckanext.drupal_idp.logic import action, auth
 
 log = logging.getLogger(__name__)
 
@@ -23,15 +22,12 @@ log = logging.getLogger(__name__)
 @tk.blanket.config_declarations
 class DrupalIdpPlugin(plugins.SingletonPlugin):
     plugins.implements(plugins.IAuthenticator, inherit=True)
-    plugins.implements(plugins.IConfigurer)
 
     # IAuthenticator
 
     def identify(self):
-        """This does drupal authorization.
-
-        The drupal session contains the drupal id of the logged in user.
-        We need to convert this to represent the ckan user.
+        """
+        Check Redis store for Druapl cookies
         """
 
         # skip routes with static content as they never require authentication
@@ -49,54 +45,104 @@ class DrupalIdpPlugin(plugins.SingletonPlugin):
         if api_user:
             return
 
-        # this option controls whether the current user is logged out
-        # automatically if drupal has no active session for him
-        kick_missing = tk.check_ckan_version("2.10") and config.kick_missing_session()
+        cookies = tk.request.cookies
+        drupal_session_id = None
 
-        # get the value of drupal's session cookie. The name of the cookie is
-        # based on the application hostname
-        cookie_sid = tk.request.cookies.get(utils.session_cookie_name())
-        if not cookie_sid:
-            log.debug("No session cookie found")
-            if kick_missing:
-                tk.logout_user()
+        for name, value in cookies.items():
+            if name.startswith("SSESS") or name.startswith("SESS"):
+                drupal_session_id = value
+                break
+
+        if not drupal_session_id:
             return
 
-        # if session cookkie detected, pull user's UID from drupal's database
-        sid = utils.decode_sid(cookie_sid)
-        uid = utils.sid_into_uid(sid)
-        if not uid:
-            if kick_missing:
-                tk.logout_user()
-            return
-
-        # If UID exists, create or update user's details on CKAN side
+        # Check Redis store
         try:
-            user = tk.get_action("drupal_idp_user_initialize")({"ignore_auth": True}, {"id": uid})
-            if utils.is_synchronization_enabled():
-                user = tk.get_action("drupal_idp_user_synchronize")({"ignore_auth": True}, {"id": uid})
+            r = utils.get_redis_conn()
+            redis_key = f"ckan_auth_session:{drupal_session_id}"
+            user_data_raw = r.get(redis_key)
 
-        except tk.ObjectNotFound:
-            # that can happen when drupal's database in a mess and session
-            # table contains identifiers on non-existing users. That's a data
-            # integrity error, and it may have sense to logout user from CKAN
-            # in such situation. But this can happen only when everything is
-            # broken, so doing nothing is also an appropriate strategy
-            log.warning("No drupal user found for UID %s", uid)
+            if not user_data_raw:
+                return  # Redis session is empty
+
+            user_data = json.loads(user_data_raw)
+
+        except Exception as e:
+            log.error(f"Redis auth error: {e}")
             return
 
-        except tk.ValidationError as e:
-            log.error("Cannot create or synchronize user: %s", e.error_summary)
-            return
+        # Check CKAN user
+        user_name = user_data.get("name")
+        user = model.User.by_name(user_name)
 
-        if tk.check_ckan_version("2.10"):
+        if not user:
+            # Create CKAN user
+            try:
+                user_data_dict = {
+                    "name": user_name,
+                    "email": user_data.get("email"),
+                    "fullname": user_data.get("fullname"),
+                    "password": utils.make_password(),
+                }
+
+                if config.same_id():
+                    user_data_dict["id"] = user_data.get("drupal_uid")
+
+                new_user_dict = tk.get_action("user_create")(
+                    context={"ignore_auth": True}, user_data_dict=user_data_dict
+                )
+
+                user = model.User.by_name(user_name)
+                signals.after_create.send(new_user_dict["id"], user=new_user_dict)
+            except Exception as e:
+                log.error(f"Failed to create user {user_name}: {e}")
+                return
+
+        dirty = False
+
+        redis_image = user_data.get("image_url", "")
+        current_image = user.image_url or ""
+
+        if current_image != redis_image:
+            user.image_url = redis_image
+            dirty = True
+
+        extra_fields = config.extra_fields.replace(",", " ").split()
+        drupal_info = {
+            "drupal_id": user_data.get("drupal_uid"),
+            "roles": user_data.get("roles", []),
+            "email": user_data.get("email"),
+        }
+
+        redis_extras = user_data.get("extras", {})
+
+        for field in extra_fields:
+            if field in redis_extras:
+                drupal_info[field] = redis_extras[field]
+
+        if user.plugin_extras is None:
+            user.plugin_extras = {}
+
+        current_extras = user.plugin_extras.get("drupal_idp", {})
+
+        if current_extras != drupal_info:
+            user.plugin_extras["drupal_idp"] = drupal_info
+            dirty = True
+
+        if (
+            config.inherit_admin_role()
+            and config.admin_role_name() in user_data.get("roles", [])
+            and not user.sysadmin
+        ):
+            user.sysadmin = True
+            dirty = True
+
+        if dirty:
+            user.save()
+            signals.after_update.send(user.id, user=user)
+
+        if tk.check_ckan_version("2.10") or tk.check_ckan_version("2.11"):
             tk.login_user(model.User.get(user["name"]))
         else:
             tk.c.user = user["name"]
-
-    # IConfigurer
-
-    def update_config(self, config_: Any):
-        # If DB config is missing, the following line will raise
-        # CkaneConfigurationException and won't allow server to start
-        drupal.db_url()
+            tk.c.userobj = user

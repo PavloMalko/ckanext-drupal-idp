@@ -45,7 +45,9 @@ find = {}
 [tool.ruff]
 target-version = "py310"
 line-length = 120
-lint.select = [
+
+[tool.ruff.lint]
+select = [
        # "B",  # likely bugs and design problems
        # "BLE",  # do not catch blind exception
        # "C40",  # better list/set/dict comprehensions
@@ -70,7 +72,8 @@ lint.select = [
        # "TRY",  # better exceptions
        # "UP",  # upgrade syntax for newer versions of the language
 ]
-lint.ignore = [
+
+ignore = [
        "E712", # comparison to bool: violated by SQLAlchemy filters
        "PLC1901", # simplify comparison to empty string: violated by SQLAlchemy filters
 ]

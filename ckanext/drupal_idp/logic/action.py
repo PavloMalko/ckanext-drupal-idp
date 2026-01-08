@@ -1,42 +1,16 @@
 from __future__ import annotations
 
 import logging
+
 from sqlalchemy import or_
 
 import ckan.plugins.toolkit as tk
 
+from ckanext.drupal_idp import config, utils
 from ckanext.toolbelt.decorators import Collector
-
-from ckanext.drupal_idp import utils, config
 
 log = logging.getLogger(__name__)
 action, get_actions = Collector("drupal_idp").split()
-
-
-@action
-def user_initialize(context, data_dict):
-    tk.check_access("drupal_idp_user_initialize", dict(context), data_dict)
-    id: utils.DrupalId = tk.get_or_bust(data_dict, "id")
-
-    details = utils.get_user_details(id)
-    if not details:
-        raise tk.ObjectNotFound("drupal_user")
-
-    return utils.get_or_create_from_details(details)
-
-
-@action
-def user_synchronize(context, data_dict):
-    tk.check_access("drupal_idp_user_synchronize", dict(context), data_dict)
-    id: utils.DrupalId = tk.get_or_bust(data_dict, "id")
-    user = tk.get_action("drupal_idp_user_show")(context, data_dict)
-
-    details = utils.get_user_details(id)
-    if not details:
-        raise tk.ObjectNotFound("drupal_user")
-
-    force = config.force_sync()
-    return utils.synchronize(user, details, force)
 
 
 @action

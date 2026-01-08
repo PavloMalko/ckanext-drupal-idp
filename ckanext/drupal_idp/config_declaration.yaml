@@ -13,16 +13,6 @@ groups:
         description: |
           Name of Drupal role that grants syadmin permissions.
 
-      - key: ckanext.drupal_idp.db_url
-        required: true
-        description: |
-          Connetions string for Drupal's DB
-
-      - key: ckanext.drupal_idp.drupal.version
-        default: "9"
-        description: |
-          Version of Drupal used by application.
-
       - key: ckanext.drupal_idp.extra_fields
         type: list
         description: |
@@ -32,11 +22,6 @@ groups:
         description: |
           Drupal's host. Use this option if CKAN and Drupal application are
           serverd on different URLs
-
-      - key: ckanext.drupal_idp.kick_missing_session
-        type: bool
-        description: |
-          Sign out CKAN user if there are no active sessions for him on Drupal side
 
       - key: ckanext.drupal_idp.public_path
         default: "/sites/default/files/"
@@ -52,16 +37,6 @@ groups:
         type: bool
         description: |
           Skip authentication during serving static files.
-
-      - key: ckanext.drupal_idp.synchronization.force
-        type: bool
-        description: |
-          Enforce user details synchronization during each request.
-
-      - key: ckanext.drupal_idp.synchronization.enabled
-        type: bool
-        description: |
-          Allow user details synchronization
 
       - key: ckanext.drupal_idp.keep_destination
         type: bool

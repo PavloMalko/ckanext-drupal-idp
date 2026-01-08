@@ -1,128 +1,136 @@
-[![Tests](https://github.com/DataShades/ckanext-drupal-idp/workflows/Tests/badge.svg?branch=main)](https://github.com/DataShades/ckanext-drupal-idp/actions)
-
 # ckanext-drupal-idp
 
-When Drupal's session cookie is available use it for user authentication. Create missing users, using data from Drupal's DB and synchronize(conditionally) fields when user details changed on Drupal's side.
+SSO plugin for CKAN that authenticates users based on Drupal session cookies.
 
+## Overview
+
+This plugin enables seamless Single Sign-On (SSO) between a Drupal instance and CKAN. It works by:
+
+1.  Detecting Drupal session cookies (`SESS...` or `SSESS...`) in the request.
+2.  Looking up the session ID in a shared **Redis** store.
+3.  Retrieving user details (ID, email, roles, extra fields) from the Redis session data.
+4.  Creating or updating the corresponding user in CKAN.
+5.  Logging the user in automatically.
 
 ## Requirements
 
-* python >= 3.6
-* CKAN >= 2.9
-
+*   CKAN >= 2.9
+*   Redis (accessible by both Drupal and CKAN)
+*   `ckanext-toolbelt`
 
 ## Installation
 
-To install ckanext-drupal-idp:
+1.  Activate your CKAN virtual environment.
+2.  Install the plugin:
 
-1. Activate your CKAN virtual environment, for example:
+    ```bash
+    pip install -e .
+    ```
 
-		. /usr/lib/ckan/default/bin/activate
+3.  Add `drupal_idp` to the `ckan.plugins` setting in your CKAN config file (e.g., `/etc/ckan/default/ckan.ini`).
 
-2. Clone the source and install it on the virtualenv
+## Configuration
 
-		git clone https://github.com/DataShades/ckanext-drupal-idp.git
-		cd ckanext-drupal-idp
-		pip install -e .
+Add the following settings to your CKAN config file:
 
-3. Add `drupal-idp` to the `ckan.plugins` setting in your CKAN
-   config file (by default the config file is located at
-   `/etc/ckan/default/ckan.ini`).
+### Core Settings
 
-4. Configure Drupal's DB:
+```ini
+# URL to redirect unauthenticated users to for login.
+# Default: /user/login
+ckanext.drupal_idp.login_url = https://my-drupal-site.com/user/login
 
-		ckanext.drupal_idp.db_url = <URL>
+# Whether to preserve the 'came_from' parameter (redirect destination) when redirecting to login.
+# Default: false
+ckanext.drupal_idp.keep_destination = true
 
-4. Restart CKAN. For example if you've deployed CKAN with Apache on Ubuntu:
+# Skip Drupal authentication for static resources (static/index, webassets/index).
+# Default: false
+ckanext.drupal_idp.skip_static = true
 
-		sudo service apache2 reload
+# If true, sets the CKAN user ID to match the Drupal UID.
+# Default: false
+ckanext.drupal_idp.same_id = true
+```
 
+### Static Hostname
 
-## Config settings
+If CKAN cannot automatically determine the Drupal hostname to calculate the cookie hash, you can set it manually. This is useful for local testing or when running behind proxies.
 
-	# ckanext-drupal-idp
-	# Defines database used by the Drupal application
-	# (mandatory).
-	ckanext.drupal_idp.db_url = mysql://drupal_user:drupal_pass@127.0.0.1:3306/db_name
+```ini
+# Expected hostname of the Drupal site (used to calculate the session cookie name).
+ckanext.drupal_idp.host = my.site.com
+```
 
-	# Whether to make an attempt to synchronize user's details everytime
-	# session is used. This may result in unauthenticated session if new name or email
-	# already present in CKAN database
-	# (optional, default: false).
-	ckanext.drupal_idp.synchronization.enabled = true
+### User Synchronization
 
-	# Configure hostname of the drupal instance statically. Usefull for local testing with
-	# manually added cookie from any accessible drupal instance
-	# (optional)
-	ckanext.drupal_idp.host = my.site.com
+```ini
+# Synchronize extra fields from Drupal to CKAN user extras.
+# Space-separated list of field names.
+# Default: []
+ckanext.drupal_idp.extra_fields = field_name field_department
 
-	# Whether to set sysadmin flag on the user who has Drupal's admin role
-	# (optional, default: false)
-	ckanext.drupal_idp.admin_role.inherit = true
+# Inherit sysadmin status from a specific Drupal role.
+# Default: false
+ckanext.drupal_idp.admin_role.inherit = true
 
-	# Name of the role that grants sysadmin status
-	# (optional, default: administrator)
-	ckanext.drupal_idp.admin_role.name = administrator
+# The Drupal role name that grants sysadmin status in CKAN.
+# Default: administrator
+ckanext.drupal_idp.admin_role.name = administrator
+```
 
-	# When user created, set his ID to the same value as DrupalID
-	# (optional, default: false)
-	ckanext.drupal_idp.same_id = true
+## Redis Data Structure
 
-	# Custom Drupal fields that shold be synchronized as well
-	# (optional, default: [])
-    ckanext.drupal_idp.extra_fields = field_age field_xxx
+The plugin expects user session data to be stored in Redis.
 
-	# Skip user identification during static requests(css/js)
-	# (optional, default: false)
-    ckanext.drupal_idp.skip_static = yes
+**Key Format:** `ckan_auth_session:{drupal_session_id}`
 
-## API actions
+**Value (JSON):**
 
-#### `drupal_idp_user_show`
+```json
+{
+  "name": "drupal_username",
+  "email": "user@example.com",
+  "fullname": "Display Name",
+  "drupal_uid": 123,
+  "roles": ["authenticated", "administrator"],
+  "image_url": "http://...",
+  "extras": {
+    "field_name": "value",
+    "field_department": "IT"
+  }
+}
+```
 
-##### Parameters:
+## CLI Commands
 
-    id: (mandatory) DrupalID of the user
+The plugin provides a `drupal-idp` command group for managing users and debugging.
 
-##### Details:
+```bash
+# List all users synchronized via Drupal IDP
+ckan drupal-idp user list
 
-Accepts mandatory `id`(DrupalID). The rest of parameters will be
-passed to underlying `user_show`.
+# Print the expected Drupal session cookie name for the current configuration
+ckan drupal-idp user cookie-name
 
----
-
-## Auth functions
-
-#### `drupal_idp_user_show`
-
-##### Details:
-
-Checks whether user is allowed to get user details by DrupalID. At the
-moment only sysadmin can pass this check.
-
----
-
-## CLI
-
-    * drupal-idp - ckanext-drupal-idp CLI
-      * user - User management
-        * list - List all users with DrupalID
-
----
+# Sync deleted users (deactivates CKAN users found in the Redis delete queue)
+# Queue key: ckan_sync:delete_queue
+ckan drupal-idp user sync-deleted-users
+```
 
 ## Developer installation
 
 To install ckanext-drupal-idp for development, activate your CKAN virtualenv and
 do:
-
-    git clone https://github.com/DataShades/ckanext-drupal-idp.git
-    cd ckanext-drupal-idp
-    python setup.py develop
-    pip install -r dev-requirements.txt
-
+```bash
+	git clone https://github.com/DataShades/ckanext-drupal-idp.git
+	cd ckanext-drupal-idp
+	pip install -e .
+```
 
 ## Tests
 
 To run the tests, do:
-
+```bash
     pytest --ckan-ini=test.ini ckanext/drupal_idp
+```
